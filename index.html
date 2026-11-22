@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>苦手単語帳</title>
+<style>
+  :root {
+    --paper: #EDE4D3;
+    --paper-deep: #E1D5BC;
+    --paper-shadow: #C9BBA0;
+    --card-edge: #D8CBAE;
+    --ink: #2B2A28;
+    --ink-soft: #6B6459;
+    --ring: #A79E8E;
+    --ring-dark: #7D7566;
+    --red: #B0432F;
+    --green: #4C7A5E;
+    --amber: #B5842A;
+    --tab-bg: #DED0AE;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background: var(--paper-deep);
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(255,255,255,0.15), transparent 40%),
+      radial-gradient(circle at 80% 90%, rgba(0,0,0,0.05), transparent 45%);
+    font-family: "Hiragino Sans", "Yu Gothic Medium", "Noto Sans JP", system-ui, sans-serif;
+    color: var(--ink);
+    min-height: 100vh;
+  }
+
+  .app {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 18px 14px 90px;
+  }
+
+  header.top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 4px 4px 14px;
+  }
+  header.top h1 {
+    font-size: 19px;
+    margin: 0;
+    letter-spacing: 0.02em;
+    font-weight: 700;
+  }
+  header.top .right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  header.top .count {
+    font-size: 12px;
+    color: var(--ink-soft);
+    font-variant-numeric: tabular-nums;
+  }
+  header.top .toggle-btn {
+    font-size: 12px;
+    color: var(--ink-soft);
+    background: var(--tab-bg);
+    border: 1px solid var(--ring);
+    border-radius: 999px;
+    padding: 5px 12px;
+    cursor: pointer;
+    font-weight: 700;
+  }
+
+  nav.tabs {
+    display: none;
+    gap: 6px;
+    margin-bottom: 16px;
+  }
+  nav.tabs.open {
+    display: flex;
+  }
+  nav.tabs button {
+    flex: 1;
+    padding: 9px 4px;
+    border: 1px solid var(--ring);
+    background: var(--tab-bg);
+    border-radius: 7px 7px 3px 3px;
+    font-size: 13px;
+    color: var(--ink-soft);
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  nav.tabs button.active {
+    background: var(--paper);
+    color: var(--ink);
+    border-color: var(--ink-soft);
+    box-shadow: 0 2px 0 rgba(0,0,0,0.08);
+  }
+
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ---- Card deck ---- */
+  .deck {
+    position: relative;
+    height: 300px;
+    margin: 10px 6px 20px;
+  }
+  .deck-ring {
+    position: absolute;
+    top: -12px;
+    left: 24px;
+    display: flex;
+    gap: 26px;
+    z-index: 5;
+  }
+  .deck-ring span {
+    width: 16px; height: 16px;
+    border-radius: 50%;
+    background: var(--paper);
+    border: 3px solid var(--ring-dark);
+  }
+  .stack-behind {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: var(--card-edge);
+    border: 1px solid var(--paper-shadow);
+  }
+  .stack-behind.b1 { transform: rotate(-3deg) translateY(4px); }
+  .stack-behind.b2 { transform: rotate(3deg) translateY(7px); opacity: 0.7; }
+
+  .card {
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+    background: var(--paper);
+    border: 1px solid var(--paper-shadow);
+    box-shadow: 0 8px 18px rgba(43,42,40,0.18);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    cursor: pointer;
+    user-select: none;
+  }
+  .card .tag {
+    align-self: flex-start;
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--tab-bg);
+    color: var(--ink-soft);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+  }
+  .card .word-face {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .card .en {
+    font-size: 34px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+  }
+  .card .hint {
+    font-size: 12px;
+    color: var(--ink-soft);
+  }
+  .card .meaning {
+    font-size: 21px;
+    font-weight: 700;
+    color: var(--ink);
+  }
+  .card .example {
+    font-size: 15px;
+    line-height: 1.55;
+    margin-top: 8px;
+  }
+  .card .example-ja {
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin-top: 4px;
+  }
+  .card .note {
+    font-size: 12px;
+    color: var(--red);
+    margin-top: 10px;
+    border-top: 1px dashed var(--paper-shadow);
+    padding-top: 8px;
+  }
+
+  .deck-nav {
+    display: flex;
+    gap: 10px;
+    padding: 0 6px;
+    margin-bottom: 8px;
+  }
+  .deck-nav button {
+    flex: 1;
+    padding: 10px 6px;
+    border-radius: 8px;
+    border: 1px solid var(--ring);
+    background: var(--tab-bg);
+    color: var(--ink-soft);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .deck-nav button:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+  .deck-nav .pos {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    color: var(--ink-soft);
+    min-width: 46px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .deck-controls {
+    display: flex;
+    gap: 10px;
+    padding: 0 6px;
+  }
+  .deck-controls button {
+    flex: 1;
+    padding: 13px 6px;
+    border-radius: 9px;
+    border: none;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .btn-learning { background: #E9D8C4; color: var(--red); }
+  .btn-known { background: #DCE6DA; color: var(--green); }
+  .deck-empty {
+    text-align: center;
+    color: var(--ink-soft);
+    padding: 60px 20px;
+    font-size: 14px;
+  }
+
+  /* ---- List view ---- */
+  .add-box {
+    background: var(--paper);
+    border: 1px solid var(--paper-shadow);
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .add-box h2 {
+    font-size: 14px;
+    margin: 0 0 10px;
+  }
+  .add-box input, .add-box textarea {
+    width: 100%;
+    font-family: inherit;
+    font-size: 14px;
+    padding: 9px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--paper-shadow);
+    background: #FBF8F1;
+    margin-bottom: 8px;
+    resize: vertical;
+  }
+  .add-box textarea { min-height: 40px; }
+  .add-box label {
+    font-size: 11px;
+    color: var(--ink-soft);
+    display: block;
+    margin-bottom: 3px;
+  }
+  .auto-btn {
+    width: 100%;
+    padding: 10px;
+    margin-bottom: 12px;
+    background: #FBF8F1;
+    color: var(--ink);
+    border: 1px dashed var(--ring-dark);
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .auto-btn:disabled {
+    opacity: 0.6;
+    cursor: default;
+  }
+  .add-box button.submit {
+    width: 100%;
+    padding: 11px;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .bulk-status {
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin-top: 8px;
+    text-align: center;
+    min-height: 16px;
+  }
+  .data-hint {
+    font-size: 12px;
+    color: var(--ink-soft);
+    line-height: 1.6;
+    margin: -2px 0 12px;
+  }
+  .storage-warning {
+    background: #F6E4D8;
+    border: 1px solid var(--red);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin: 0 0 14px;
+    font-size: 12.5px;
+    color: var(--ink);
+    line-height: 1.6;
+  }
+  .storage-warning p { margin: 0 0 10px; }
+  .storage-warning-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .storage-warning-actions button {
+    padding: 9px 8px;
+    border-radius: 6px;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid var(--paper-shadow);
+  }
+  #btnRetryLoad { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  #btnForceInit { background: #FBF8F1; color: var(--red); }
+  input[type="file"]#inImportFile {
+    width: 100%;
+    font-size: 12px;
+    padding: 8px 6px;
+    border-radius: 6px;
+    border: 1px dashed var(--ring-dark);
+    background: #FBF8F1;
+    margin-bottom: 4px;
+  }
+  .import-actions {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .import-actions button {
+    flex: 1;
+    padding: 9px 4px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid var(--paper-shadow);
+  }
+  .import-actions .btn-merge { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .import-actions .btn-replace { background: #E9D8C4; color: var(--red); }
+  .import-actions .btn-cancel { background: #FBF8F1; color: var(--ink-soft); }
+
+  .word-row {
+    background: var(--paper);
+    border: 1px solid var(--paper-shadow);
+    border-radius: 8px;
+    padding: 11px 12px;
+    margin-bottom: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .word-row .info .en-m { font-weight: 700; font-size: 15px; }
+  .word-row .info .m { font-size: 13px; color: var(--ink-soft); }
+  .word-row .status-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    display: inline-block; margin-right: 6px;
+  }
+  .dot-new { background: var(--amber); }
+  .dot-learning { background: var(--red); }
+  .dot-known { background: var(--green); }
+  .word-row button.del {
+    background: none;
+    border: none;
+    color: var(--ink-soft);
+    font-size: 12px;
+    cursor: pointer;
+    padding: 4px 6px;
+  }
+
+  .empty-note {
+    text-align: center;
+    color: var(--ink-soft);
+    font-size: 13px;
+    padding: 30px 10px;
+  }
+
+  /* ---- Quiz ---- */
+  .quiz-card {
+    background: var(--paper);
+    border: 1px solid var(--paper-shadow);
+    border-radius: 12px;
+    padding: 22px 18px;
+    text-align: center;
+  }
+  .quiz-card .en {
+    font-size: 30px;
+    font-weight: 800;
+    margin-bottom: 4px;
+  }
+  .quiz-card .sub {
+    font-size: 12px;
+    color: var(--ink-soft);
+    margin-bottom: 18px;
+  }
+  .quiz-opts {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .quiz-opts button {
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid var(--paper-shadow);
+    background: #FBF8F1;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: left;
+  }
+  .quiz-opts button.correct { background: #DCE6DA; border-color: var(--green); }
+  .quiz-opts button.wrong { background: #F3DCD6; border-color: var(--red); }
+  .quiz-score {
+    font-size: 12px;
+    color: var(--ink-soft);
+    text-align: center;
+    margin-top: 14px;
+  }
+  .quiz-next {
+    margin-top: 14px;
+    width: 100%;
+    padding: 11px;
+    background: var(--ink);
+    color: var(--paper);
+    border: none;
+    border-radius: 6px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .toast {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 9px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+  .toast.show { opacity: 0.95; }
+
+  .loading {
+    text-align: center;
+    color: var(--ink-soft);
+    padding: 40px;
+    font-size: 13px;
+  }
+
+  /* ---- v1.2: keyword-method mnemonics ---- */
+  .deck { height: 340px; }
+  .card { overflow-y: auto; }
+  .card .tag-row { align-self: flex-start; display: flex; gap: 6px; align-items: center; }
+  .card .mn-chip {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #F3E7C2;
+    color: var(--amber);
+    font-weight: 700;
+  }
+  .hint-btn {
+    margin-top: 6px;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--ring-dark);
+    background: #FBF8F1;
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .mnemonic-box {
+    align-self: stretch;
+    margin-top: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: #F3E7C2;
+    border: 1px dashed var(--amber);
+    font-size: 14px;
+    line-height: 1.6;
+    text-align: left;
+    color: var(--ink);
+  }
+  .mnemonic-box .mn-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--amber);
+    margin-bottom: 3px;
+  }
+  .quiz-card .hint-btn { margin: 0 0 14px; }
+  .quiz-card .mnemonic-box { margin: 0 0 14px; }
+  .word-row { flex-wrap: wrap; }
+  .word-row .row-actions { display: flex; align-items: center; gap: 2px; }
+  .word-row button.mn-btn {
+    background: none;
+    border: none;
+    color: var(--ink-soft);
+    font-size: 12px;
+    cursor: pointer;
+    padding: 4px 6px;
+  }
+  .mn-mark { display: inline-block; margin-left: 6px; font-size: 12px; }
+  .mn-editor {
+    flex: 1 0 100%;
+    border-top: 1px dashed var(--paper-shadow);
+    padding-top: 10px;
+    margin-top: 4px;
+  }
+  .mn-editor textarea {
+    width: 100%;
+    font-family: inherit;
+    font-size: 13px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid var(--paper-shadow);
+    background: #FBF8F1;
+    min-height: 56px;
+    resize: vertical;
+  }
+  .mn-editor .mn-actions { display: flex; gap: 8px; margin-top: 8px; }
+  .mn-editor .mn-actions button {
+    flex: 1;
+    padding: 9px 4px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid var(--paper-shadow);
+    background: #FBF8F1;
+    color: var(--ink);
+  }
+  .mn-editor .mn-actions button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .mn-editor .mn-actions button:disabled { opacity: 0.6; cursor: default; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <h1>苦手単語帳</h1>
+    <div class="right">
+      <span class="count" id="headerCount"></span>
+      <button class="toggle-btn" id="tabsToggle">編集</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabsNav">
+    <button class="tab-btn active" data-view="cards">カード</button>
+    <button class="tab-btn" data-view="list">一覧・追加</button>
+    <button class="tab-btn" data-view="quiz">クイズ</button>
+  </nav>
+
+  <div id="loadingMsg" class="loading">読み込み中…</div>
+
+  <div id="storageWarning" class="storage-warning" style="display:none;">
+    <p><strong>⚠ データを読み込めませんでした。</strong>これまで単語を登録したことがある場合、ここで操作すると消えてしまう可能性があります。</p>
+    <div class="storage-warning-actions">
+      <button id="btnRetryLoad">🔄 もう一度読み込む</button>
+      <button id="btnForceInit">16語の状態で新しく始める（今までのデータは使わない）</button>
+    </div>
+  </div>
+
+  <!-- CARDS VIEW -->
+  <div class="view" id="view-cards">
+    <div class="deck" id="deckArea"></div>
+    <div class="deck-nav" id="deckNav" style="display:none;">
+      <button id="btnPrev">← 戻る</button>
+      <span class="pos" id="deckPos"></span>
+      <button id="btnNext">進む →</button>
+    </div>
+    <div class="deck-controls" id="deckControls" style="display:none;">
+      <button class="btn-learning" id="btnLearning">まだ苦手</button>
+      <button class="btn-known" id="btnKnown">覚えた</button>
+    </div>
+  </div>
+
+  <!-- LIST VIEW -->
+  <div class="view" id="view-list">
+    <div class="add-box">
+      <h2>新しい単語を追加</h2>
+      <label>英単語</label>
+      <input type="text" id="inEn" placeholder="例）negotiate">
+      <label>意味（日本語）</label>
+      <input type="text" id="inMeaning" placeholder="例）交渉する">
+      <label>例文（英語）</label>
+      <textarea id="inExampleEn" placeholder="例）They negotiated a better price."></textarea>
+      <label>例文訳（任意）</label>
+      <textarea id="inExampleJa" placeholder="例）彼らはより良い価格を交渉した。"></textarea>
+      <label>メモ（紛らわしい点など・任意）</label>
+      <input type="text" id="inNote" placeholder="例）negotiation（名詞）とセットで">
+      <label>覚え方（ダジャレ＋イメージ・任意）</label>
+      <p class="data-hint" style="margin:0 0 6px;">単語の音に近いダジャレと、意味を合わせた短い情景を書くと覚えやすくなります。</p>
+      <textarea id="inMnemonic" placeholder="例）「目チクチク」→ 目がチクチクするほど細かくチェックする几帳面な人"></textarea>
+      <button class="submit" id="btnAdd">単語帳に追加する</button>
+    </div>
+
+    <div class="add-box">
+      <h2>データのバックアップ・端末間の同期</h2>
+      <p class="data-hint">この単語帳はブラウザごとにデータを保存しています（自動では他の端末と同期されません）。パソコンとスマホで同じ内容にしたいときは、片方でエクスポート（またはコピー）したJSONを、もう一方の端末でこの画面から読み込んでください。</p>
+      <button class="submit" id="btnExport">📤 単語データをエクスポート（JSONダウンロード）</button>
+      <button class="submit" id="btnCopy" style="margin-top:8px;">📋 単語データをクリップボードにコピー</button>
+      <label style="margin-top:14px;">📥 JSONファイルを読み込む</label>
+      <input type="file" id="inImportFile" accept="application/json,.json">
+      <label style="margin-top:10px;">📋 またはJSONの文字列を直接貼り付けて読み込む</label>
+      <textarea id="inImportPaste" placeholder='{"words":[...]}' style="min-height:60px;"></textarea>
+      <button class="submit" id="btnImportPaste" style="margin-top:0;">貼り付けた内容を読み込む</button>
+      <div class="bulk-status" id="importStatus"></div>
+      <div class="import-actions" id="importActions" style="display:none;">
+        <button class="btn-merge" id="btnImportMerge">追加する（マージ）</button>
+        <button class="btn-replace" id="btnImportReplace">置き換える（全部入替）</button>
+        <button class="btn-cancel" id="btnImportCancel">キャンセル</button>
+      </div>
+    </div>
+
+    <div id="wordList"></div>
+  </div>
+
+  <!-- QUIZ VIEW -->
+  <div class="view" id="view-quiz">
+    <div id="quizArea"></div>
+  </div>
+</div>
+
+<p class="data-hint" style="text-align:center;margin:0 auto 70px;padding:0 18px;max-width:480px;">苦手単語帳 公開版 v1.0 ・ データはお使いのブラウザの中にだけ保存されます</p>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const STORAGE_KEY = 'toeic-tangocho-words';
+
+const seedWords = [
+  {en:"hurt", meaning:"傷つける・打撃を与える", example_en:"The delay hurt the company's reputation.", example_ja:"遅延が会社の評判を傷つけた。", note:"", status:"learning"},
+  {en:"climb", meaning:"上昇する", example_en:"Stock prices climbed steadily last month.", example_ja:"先月、株価は着実に上昇した。", note:"", status:"learning"},
+  {en:"arrest", meaning:"逮捕する", example_en:"Security arrested the man for shoplifting.", example_ja:"警備員が万引きでその男を逮捕した。", note:"形容詞 arresting（人目を引く）もたまに出る", status:"learning"},
+  {en:"channel", meaning:"経路・チャネル", example_en:"The company opened a new sales channel online.", example_ja:"会社はオンラインで新しい販売経路を開いた。", note:"", status:"learning"},
+  {en:"aware", meaning:"気づいている", example_en:"Please make sure all staff are aware of the schedule change.", example_ja:"全スタッフが日程変更を認識していることを確認してください。", note:"", status:"learning"},
+  {en:"experiment", meaning:"実験（する）", example_en:"The team ran an experiment to improve efficiency.", example_ja:"チームは効率改善のための実験を行った。", note:"", status:"learning"},
+  {en:"eventually", meaning:"最終的に", example_en:"After some negotiation, they eventually agreed.", example_ja:"何度か交渉の末、彼らは最終的に合意した。", note:"", status:"learning"},
+  {en:"combine", meaning:"結合する・統合する", example_en:"The two offices will combine next year.", example_ja:"2つのオフィスは来年統合される。", note:"", status:"learning"},
+  {en:"specific", meaning:"具体的な", example_en:"Could you give me specific instructions?", example_ja:"具体的な指示をいただけますか？", note:"", status:"learning"},
+  {en:"aspect", meaning:"側面", example_en:"Consider every aspect before making a decision.", example_ja:"決定前にあらゆる側面を検討してください。", note:"respect（点・尊敬する）と混同注意", status:"learning"},
+  {en:"supply", meaning:"供給する・供給", example_en:"The vendor will supply materials monthly.", example_ja:"業者は毎月資材を供給する。", note:"", status:"learning"},
+  {en:"application", meaning:"申込書・応募", example_en:"Submit your application by Friday.", example_ja:"金曜までに申込書を提出してください。", note:"TOEICでは「アプリ」ではなく「申請・応募」が中心", status:"learning"},
+  {en:"treat", meaning:"扱う／おごる", example_en:"The boss treated the team to dinner.", example_ja:"上司がチームに夕食をおごった。", note:"名詞 treatment（治療・対応）とセットで", status:"learning"},
+  {en:"property", meaning:"不動産・資産", example_en:"The firm manages several properties downtown.", example_ja:"その会社は都心の物件をいくつか管理している。", note:"単数形では「性質」の意味も", status:"learning"},
+  {en:"avoid", meaning:"避ける", example_en:"Arrive early to avoid the traffic.", example_ja:"渋滞を避けるため早めに到着する。", note:"", status:"learning"},
+  {en:"assume", meaning:"思い込む・仮定する", example_en:"Don't assume the client already knows.", example_ja:"クライアントがすでに知っていると決めつけないで。", note:"", status:"learning"}
+];
+
+let words = [];
+let deckQueue = [];
+let deckIndex = 0;
+let deckFlipped = false;
+let hintShown = false;
+let openMnemonicId = null;
+let mnDraft = '';
+let quizStats = { correct: 0, total: 0 };
+let quizCurrent = null;
+let storageLoadFailed = false;
+
+function uid() {
+  return 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+}
+
+async function loadWords() {
+  try {
+    if (typeof localStorage === 'undefined') throw new Error('localStorage unavailable');
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw === null) {
+      // Nothing saved yet in this browser - genuinely first-time use, safe to seed.
+      words = seedWords.map(w => ({ ...w, id: uid() }));
+      storageLoadFailed = false;
+      await saveWords();
+    } else {
+      words = JSON.parse(raw);
+      storageLoadFailed = false;
+    }
+  } catch (e) {
+    // Corrupted data or storage unavailable (e.g. private browsing). Do NOT
+    // auto-save the seed list here - that would silently overwrite real data
+    // if it's just a temporary read problem rather than truly empty storage.
+    console.error('loadWords error:', e);
+    words = seedWords.map(w => ({ ...w, id: uid() }));
+    storageLoadFailed = true;
+  }
+  updateStorageWarning();
+}
+
+function updateStorageWarning() {
+  const el = document.getElementById('storageWarning');
+  if (!el) return;
+  el.style.display = storageLoadFailed ? 'block' : 'none';
+}
+
+async function saveWords() {
+  if (storageLoadFailed) {
+    showToast('読み込みエラー中のため保存を停止しています。上の警告を確認してください');
+    return;
+  }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(words));
+  } catch (e) {
+    console.error('Storage error:', e);
+    showToast('保存に失敗しました（ブラウザのストレージが使えない可能性があります）');
+  }
+}
+
+async function retryLoad() {
+  document.getElementById('loadingMsg').style.display = 'block';
+  await loadWords();
+  document.getElementById('loadingMsg').style.display = 'none';
+  buildDeckQueue();
+  renderDeck();
+  renderList();
+  updateHeaderCount();
+  if (!storageLoadFailed) {
+    showToast('読み込みに成功しました');
+  }
+}
+
+async function forceInit() {
+  storageLoadFailed = false;
+  updateStorageWarning();
+  await saveWords();
+  buildDeckQueue();
+  renderDeck();
+  renderList();
+  updateHeaderCount();
+  showToast('16語の状態で保存しました');
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1600);
+}
+
+function updateHeaderCount() {
+  const known = words.filter(w => w.status === 'known').length;
+  document.getElementById('headerCount').textContent = `${known} / ${words.length} 語 覚えた`;
+}
+
+/* ---------- CARDS ---------- */
+function buildDeckQueue() {
+  deckQueue = words.filter(w => w.status !== 'known');
+  if (deckQueue.length === 0) deckQueue = words.slice();
+  if (deckIndex >= deckQueue.length) deckIndex = 0;
+}
+
+function renderDeck() {
+  const area = document.getElementById('deckArea');
+  const controls = document.getElementById('deckControls');
+  const nav = document.getElementById('deckNav');
+  if (words.length === 0) {
+    area.innerHTML = `<div class="deck-empty">まだ単語がありません。<br>「一覧・追加」タブから単語を追加してください。</div>`;
+    controls.style.display = 'none';
+    nav.style.display = 'none';
+    return;
+  }
+  if (deckQueue.length === 0) buildDeckQueue();
+  const w = deckQueue[deckIndex];
+  deckFlipped = false;
+  hintShown = false;
+  controls.style.display = 'flex';
+  nav.style.display = 'flex';
+
+  document.getElementById('deckPos').textContent = `${deckIndex + 1} / ${deckQueue.length}`;
+  document.getElementById('btnPrev').disabled = deckIndex === 0;
+  document.getElementById('btnNext').disabled = deckIndex === deckQueue.length - 1;
+
+  const statusLabel = { new: '未学習', learning: '苦手', known: '覚えた' }[w.status] || '';
+
+  area.innerHTML = `
+    <div class="deck-ring"><span></span><span></span><span></span></div>
+    <div class="stack-behind b2"></div>
+    <div class="stack-behind b1"></div>
+    <div class="card" id="flipCard">
+      <div class="tag-row"><span class="tag">${statusLabel}</span>${w.mnemonic ? '<span class="mn-chip">💡 覚え方あり</span>' : ''}</div>
+      <div class="word-face" id="cardFace"></div>
+    </div>
+  `;
+  document.getElementById('flipCard').addEventListener('click', () => {
+    deckFlipped = !deckFlipped;
+    renderCardFace(w);
+  });
+  renderCardFace(w);
+}
+
+function mnemonicBoxHtml(text) {
+  return `<div class="mnemonic-box"><span class="mn-label">💡 覚え方</span>${escapeHtml(text)}</div>`;
+}
+
+function renderCardFace(w) {
+  const face = document.getElementById('cardFace');
+  if (!face) return;
+  if (!deckFlipped) {
+    let extra = '';
+    if (w.mnemonic) {
+      extra = hintShown ? mnemonicBoxHtml(w.mnemonic) : '<button type="button" class="hint-btn" id="btnCardHint">💡 ヒント</button>';
+    }
+    face.innerHTML = `<div class="en">${escapeHtml(w.en)}</div><div class="hint">タップして意味を見る</div>${extra}`;
+    const hb = document.getElementById('btnCardHint');
+    if (hb) {
+      hb.addEventListener('click', (ev) => {
+        ev.stopPropagation(); // don't flip the card
+        hintShown = true;
+        renderCardFace(w);
+      });
+    }
+  } else {
+    face.innerHTML = `
+      <div class="meaning">${escapeHtml(w.meaning)}</div>
+      ${w.example_en ? `<div class="example">${escapeHtml(w.example_en)}</div>` : ''}
+      ${w.example_ja ? `<div class="example-ja">${escapeHtml(w.example_ja)}</div>` : ''}
+      ${w.mnemonic ? mnemonicBoxHtml(w.mnemonic) : ''}
+      ${w.note ? `<div class="note">${escapeHtml(w.note)}</div>` : ''}
+    `;
+  }
+}
+
+async function advanceDeck(newStatus) {
+  if (deckQueue.length === 0) return;
+  const w = deckQueue[deckIndex];
+  const target = words.find(x => x.id === w.id);
+  if (target) target.status = newStatus;
+  await saveWords();
+  updateHeaderCount();
+  renderList();
+  if (deckIndex < deckQueue.length - 1) deckIndex++;
+  renderDeck();
+}
+
+function goPrev() {
+  if (deckIndex > 0) {
+    deckIndex--;
+    renderDeck();
+  }
+}
+function goNext() {
+  if (deckIndex < deckQueue.length - 1) {
+    deckIndex++;
+    renderDeck();
+  }
+}
+
+/* ---------- LIST ---------- */
+function renderList() {
+  const list = document.getElementById('wordList');
+  if (words.length === 0) {
+    list.innerHTML = `<div class="empty-note">まだ単語がありません</div>`;
+    return;
+  }
+  const dotClass = { new: 'dot-new', learning: 'dot-learning', known: 'dot-known' };
+  list.innerHTML = words.map(w => `
+    <div class="word-row" data-id="${w.id}">
+      <div class="info">
+        <div class="en-m"><span class="status-dot ${dotClass[w.status] || 'dot-new'}"></span>${escapeHtml(w.en)}${w.mnemonic ? '<span class="mn-mark" title="覚え方あり">💡</span>' : ''}</div>
+        <div class="m">${escapeHtml(w.meaning)}</div>
+      </div>
+      <div class="row-actions">
+        <button class="mn-btn" data-id="${w.id}">${w.mnemonic ? '覚え方' : '＋覚え方'}</button>
+        <button class="del" data-id="${w.id}">削除</button>
+      </div>
+      ${openMnemonicId === w.id ? `
+        <div class="mn-editor">
+          <textarea class="mn-text" placeholder="例）「目チクチク」→ 目がチクチクするほど細かくチェックする几帳面な人">${escapeHtml(mnDraft)}</textarea>
+          <div class="mn-actions">
+            <button type="button" class="primary mn-save">保存</button>
+            <button type="button" class="mn-close">閉じる</button>
+          </div>
+        </div>` : ''}
+    </div>
+  `).join('');
+
+  list.querySelectorAll('.del').forEach(btn => {
+    btn.addEventListener('click', async (e) => {
+      const id = e.target.getAttribute('data-id');
+      if (openMnemonicId === id) openMnemonicId = null;
+      words = words.filter(w => w.id !== id);
+      await saveWords();
+      updateHeaderCount();
+      renderList();
+      buildDeckQueue();
+      renderDeck();
+    });
+  });
+
+  list.querySelectorAll('.mn-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      const id = e.target.getAttribute('data-id');
+      if (openMnemonicId === id) {
+        openMnemonicId = null;
+      } else {
+        const w = words.find(x => x.id === id);
+        openMnemonicId = id;
+        mnDraft = (w && w.mnemonic) || '';
+      }
+      renderList();
+    });
+  });
+
+  const editor = list.querySelector('.mn-editor');
+  if (editor) {
+    const w = words.find(x => x.id === openMnemonicId);
+    const ta = editor.querySelector('.mn-text');
+    ta.addEventListener('input', () => { mnDraft = ta.value; });
+
+    editor.querySelector('.mn-save').addEventListener('click', async () => {
+      if (!w) return;
+      w.mnemonic = mnDraft.trim();
+      await saveWords();
+      openMnemonicId = null;
+      renderList();
+      buildDeckQueue();
+      renderDeck();
+      showToast('覚え方を保存しました');
+    });
+
+    editor.querySelector('.mn-close').addEventListener('click', () => {
+      openMnemonicId = null;
+      renderList();
+    });
+  }
+}
+
+async function handleExport() {
+  try {
+    const payload = {
+      app: 'toeic-tangocho',
+      exportedAt: new Date().toISOString(),
+      words: words
+    };
+    const jsonText = JSON.stringify(payload, null, 2);
+    const stamp = new Date().toISOString().slice(0, 10);
+    const filename = `toeic_tangocho_${stamp}.json`;
+
+    // Plain browser download.
+    const blob = new Blob([jsonText], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`${words.length}語をエクスポートしました`);
+  } catch (e) {
+    console.error('Export error:', e);
+    showToast('エクスポートに失敗しました');
+  }
+}
+
+async function handleCopy() {
+  try {
+    const payload = { app: 'toeic-tangocho', exportedAt: new Date().toISOString(), words: words };
+    const text = JSON.stringify(payload);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      // Fallback for environments without the async Clipboard API.
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    showToast(`${words.length}語をコピーしました`);
+  } catch (e) {
+    console.error('Copy error:', e);
+    showToast('コピーに失敗しました。エクスポート（ダウンロード）をお試しください');
+  }
+}
+
+let pendingImportWords = null;
+
+function parseImportJson(text) {
+  const data = JSON.parse(text);
+  const list = Array.isArray(data) ? data : data.words;
+  if (!Array.isArray(list) || list.length === 0) {
+    throw new Error('empty or invalid format');
+  }
+  const cleaned = list
+    .filter(w => w && typeof w === 'object' && w.en)
+    .map(w => ({
+      id: uid(),
+      en: String(w.en).trim(),
+      meaning: w.meaning || '',
+      example_en: w.example_en || '',
+      example_ja: w.example_ja || '',
+      note: w.note || '',
+      mnemonic: w.mnemonic || '',
+      status: w.status === 'known' ? 'known' : 'learning'
+    }));
+  if (cleaned.length === 0) {
+    throw new Error('no valid words');
+  }
+  return cleaned;
+}
+
+function handleImportFile(e) {
+  const file = e.target.files && e.target.files[0];
+  const statusEl = document.getElementById('importStatus');
+  const actionsEl = document.getElementById('importActions');
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const cleaned = parseImportJson(reader.result);
+      pendingImportWords = cleaned;
+      statusEl.textContent = `${cleaned.length}語を読み込みました。「追加」か「置き換え」を選んでください`;
+      actionsEl.style.display = 'flex';
+    } catch (err) {
+      console.error('Import parse error:', err);
+      statusEl.textContent = 'ファイルを読み込めませんでした。エクスポートしたJSONファイルを選んでください';
+      pendingImportWords = null;
+      actionsEl.style.display = 'none';
+    }
+  };
+  reader.onerror = () => {
+    statusEl.textContent = 'ファイルの読み込みに失敗しました';
+  };
+  reader.readAsText(file);
+}
+
+function handleImportPaste() {
+  const text = document.getElementById('inImportPaste').value.trim();
+  const statusEl = document.getElementById('importStatus');
+  const actionsEl = document.getElementById('importActions');
+  if (!text) {
+    statusEl.textContent = 'JSONの文字列を貼り付けてください';
+    return;
+  }
+  try {
+    const cleaned = parseImportJson(text);
+    pendingImportWords = cleaned;
+    statusEl.textContent = `${cleaned.length}語を読み込みました。「追加」か「置き換え」を選んでください`;
+    actionsEl.style.display = 'flex';
+  } catch (err) {
+    console.error('Import paste parse error:', err);
+    statusEl.textContent = '貼り付けた内容を読み込めませんでした。JSON形式か確認してください';
+    pendingImportWords = null;
+    actionsEl.style.display = 'none';
+  }
+}
+
+async function confirmImport(mode) {
+  if (!pendingImportWords) return;
+  const statusEl = document.getElementById('importStatus');
+  const actionsEl = document.getElementById('importActions');
+
+  if (mode === 'replace') {
+    words = pendingImportWords;
+  } else {
+    const existing = new Set(words.map(w => w.en.trim().toLowerCase()));
+    const toAdd = pendingImportWords.filter(w => !existing.has(w.en.trim().toLowerCase()));
+    words = [...toAdd, ...words];
+  }
+
+  await saveWords();
+  buildDeckQueue();
+  renderDeck();
+  renderList();
+  updateHeaderCount();
+
+  statusEl.textContent = `読み込み完了（現在 ${words.length}語）`;
+  actionsEl.style.display = 'none';
+  pendingImportWords = null;
+  document.getElementById('inImportFile').value = '';
+  document.getElementById('inImportPaste').value = '';
+}
+
+function cancelImport() {
+  pendingImportWords = null;
+  document.getElementById('importActions').style.display = 'none';
+  document.getElementById('importStatus').textContent = '';
+  document.getElementById('inImportFile').value = '';
+  document.getElementById('inImportPaste').value = '';
+}
+
+async function handleAdd() {
+  const en = document.getElementById('inEn').value.trim();
+  const meaning = document.getElementById('inMeaning').value.trim();
+  const example_en = document.getElementById('inExampleEn').value.trim();
+  const example_ja = document.getElementById('inExampleJa').value.trim();
+  const note = document.getElementById('inNote').value.trim();
+  const mnemonic = document.getElementById('inMnemonic').value.trim();
+
+  if (!en || !meaning) {
+    showToast('英単語と意味は必須です');
+    return;
+  }
+
+  const isDup = words.some(w => w.en.trim().toLowerCase() === en.toLowerCase());
+  if (isDup) {
+    showToast(`「${en}」はすでに登録されています`);
+    return;
+  }
+
+  words.unshift({ id: uid(), en, meaning, example_en, example_ja, note, mnemonic, status: 'learning' });
+  await saveWords();
+  updateHeaderCount();
+  renderList();
+  buildDeckQueue();
+  renderDeck();
+
+  document.getElementById('inEn').value = '';
+  document.getElementById('inMeaning').value = '';
+  document.getElementById('inExampleEn').value = '';
+  document.getElementById('inExampleJa').value = '';
+  document.getElementById('inNote').value = '';
+  document.getElementById('inMnemonic').value = '';
+  showToast('追加しました');
+}
+
+/* ---------- QUIZ ---------- */
+function pickQuizWord() {
+  const pool = words.filter(w => w.status !== 'known');
+  const source = pool.length > 0 ? pool : words;
+  return source[Math.floor(Math.random() * source.length)];
+}
+
+function renderQuiz() {
+  const area = document.getElementById('quizArea');
+  if (words.length < 4) {
+    area.innerHTML = `<div class="empty-note">クイズには単語が4語以上必要です。<br>「一覧・追加」からもう少し単語を追加してください。</div>`;
+    return;
+  }
+  quizCurrent = pickQuizWord();
+  const wrongPool = words.filter(w => w.id !== quizCurrent.id);
+  const distractors = shuffle(wrongPool).slice(0, 3);
+  const options = shuffle([quizCurrent, ...distractors]);
+
+  area.innerHTML = `
+    <div class="quiz-card">
+      <div class="en">${escapeHtml(quizCurrent.en)}</div>
+      <div class="sub">正しい意味はどれ？</div>
+      ${quizCurrent.mnemonic ? '<button type="button" class="hint-btn" id="btnQuizHint">💡 ヒント</button><div id="quizHintArea"></div>' : ''}
+      <div class="quiz-opts" id="quizOpts">
+        ${options.map(o => `<button data-id="${o.id}">${escapeHtml(o.meaning)}</button>`).join('')}
+      </div>
+      <div class="quiz-score">正解 ${quizStats.correct} / ${quizStats.total}</div>
+    </div>
+  `;
+  document.querySelectorAll('#quizOpts button').forEach(btn => {
+    btn.addEventListener('click', onQuizAnswer);
+  });
+  const qh = document.getElementById('btnQuizHint');
+  if (qh) {
+    qh.addEventListener('click', () => {
+      document.getElementById('quizHintArea').innerHTML = mnemonicBoxHtml(quizCurrent.mnemonic);
+      qh.remove();
+    });
+  }
+}
+
+async function onQuizAnswer(e) {
+  const chosenId = e.target.getAttribute('data-id');
+  const buttons = document.querySelectorAll('#quizOpts button');
+  buttons.forEach(b => b.disabled = true);
+
+  quizStats.total++;
+  const correct = chosenId === quizCurrent.id;
+  if (correct) {
+    quizStats.correct++;
+    e.target.classList.add('correct');
+  } else {
+    e.target.classList.add('wrong');
+    buttons.forEach(b => {
+      if (b.getAttribute('data-id') === quizCurrent.id) b.classList.add('correct');
+    });
+    const target = words.find(w => w.id === quizCurrent.id);
+    if (target) target.status = 'learning';
+    await saveWords();
+    renderList();
+  }
+
+  const area = document.getElementById('quizArea');
+  const nextBtn = document.createElement('button');
+  nextBtn.className = 'quiz-next';
+  nextBtn.textContent = '次の問題';
+  nextBtn.addEventListener('click', renderQuiz);
+  area.querySelector('.quiz-card').appendChild(nextBtn);
+}
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str || '';
+  return div.innerHTML;
+}
+
+/* ---------- TABS ---------- */
+function switchToView(view) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.view === view));
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-' + view).classList.add('active');
+  if (view === 'quiz') renderQuiz();
+  if (view === 'cards') { buildDeckQueue(); renderDeck(); }
+}
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => switchToView(btn.dataset.view));
+});
+
+const tabsNav = document.getElementById('tabsNav');
+const tabsToggle = document.getElementById('tabsToggle');
+let tabsOpen = false;
+tabsToggle.addEventListener('click', () => {
+  tabsOpen = !tabsOpen;
+  tabsNav.classList.toggle('open', tabsOpen);
+  if (tabsOpen) {
+    tabsToggle.textContent = '閉じる';
+  } else {
+    tabsToggle.textContent = '編集';
+    switchToView('cards');
+  }
+});
+
+document.getElementById('btnLearning').addEventListener('click', () => advanceDeck('learning'));
+document.getElementById('btnKnown').addEventListener('click', () => advanceDeck('known'));
+document.getElementById('btnPrev').addEventListener('click', goPrev);
+document.getElementById('btnNext').addEventListener('click', goNext);
+document.getElementById('btnAdd').addEventListener('click', handleAdd);
+document.getElementById('btnExport').addEventListener('click', handleExport);
+document.getElementById('btnCopy').addEventListener('click', handleCopy);
+document.getElementById('inImportFile').addEventListener('change', handleImportFile);
+document.getElementById('btnImportPaste').addEventListener('click', handleImportPaste);
+document.getElementById('btnImportMerge').addEventListener('click', () => confirmImport('merge'));
+document.getElementById('btnImportReplace').addEventListener('click', () => confirmImport('replace'));
+document.getElementById('btnImportCancel').addEventListener('click', cancelImport);
+document.getElementById('btnRetryLoad').addEventListener('click', retryLoad);
+document.getElementById('btnForceInit').addEventListener('click', forceInit);
+
+/* ---------- INIT ---------- */
+(async function init() {
+  await loadWords();
+  document.getElementById('loadingMsg').style.display = 'none';
+  document.getElementById('view-cards').classList.add('active');
+  updateHeaderCount();
+  buildDeckQueue();
+  renderDeck();
+  renderList();
+})();
+</script>
+</body>
+</html>
