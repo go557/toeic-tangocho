@@ -52,6 +52,13 @@
     letter-spacing: 0.02em;
     font-weight: 700;
   }
+  header.top h1 .ver {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    margin-left: 8px;
+    letter-spacing: 0;
+  }
   header.top .right {
     display: flex;
     align-items: center;
@@ -180,12 +187,12 @@
     color: var(--ink);
   }
   .card .example {
-    font-size: 15px;
+    font-size: 17px;
     line-height: 1.55;
     margin-top: 8px;
   }
   .card .example-ja {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--ink-soft);
     margin-top: 4px;
   }
@@ -498,6 +505,27 @@
     color: var(--amber);
     font-weight: 700;
   }
+  .speak-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 4px;
+  }
+  .speak-btn {
+    min-height: 46px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    border: 1px solid var(--ring-dark);
+    background: #FBF8F1;
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .speak-btn.speed { font-size: 14px; background: transparent; }
+  .voice-note { font-size: 12px; color: var(--red); margin-top: 6px; line-height: 1.5; }
+  .speak-btn:active { transform: scale(0.97); }
   .hint-btn {
     margin-top: 6px;
     padding: 7px 14px;
@@ -577,7 +605,7 @@
 <body>
 <div class="app">
   <header class="top">
-    <h1>苦手単語帳</h1>
+    <h1>苦手単語帳<span class="ver">公開版 Ver.1.3</span></h1>
     <div class="right">
       <span class="count" id="headerCount"></span>
       <button class="toggle-btn" id="tabsToggle">編集</button>
@@ -661,7 +689,7 @@
   </div>
 </div>
 
-<p class="data-hint" style="text-align:center;margin:0 auto 70px;padding:0 18px;max-width:480px;">苦手単語帳 公開版 v1.0 ・ データはお使いのブラウザの中にだけ保存されます</p>
+<p class="data-hint" style="text-align:center;margin:0 auto 70px;padding:0 18px;max-width:480px;">苦手単語帳 公開版 v1.3 ・ データはお使いのブラウザの中にだけ保存されます</p>
 
 <div class="toast" id="toast"></div>
 
@@ -831,6 +859,91 @@ function mnemonicBoxHtml(text) {
   return `<div class="mnemonic-box"><span class="mn-label">💡 覚え方</span>${escapeHtml(text)}</div>`;
 }
 
+/* ---------- SPEECH (browser built-in voice, works offline-ish, no AI) ---------- */
+const TTS_OK = typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+let speakSlow = true;
+try { speakSlow = localStorage.getItem('toeic-tangocho-slow') !== '0'; } catch (e) {}
+let enVoices = [];
+let voiceIdx = 0;
+let faceWord = null;
+const VKEY = 'toeic-tangocho-voice';
+function voiceScore(v) {
+  let sc = 0;
+  if (/^en[-_]US$/i.test(v.lang)) sc += 10;
+  if (/google|enhanced|premium|neural|natural|samantha|alex|daniel|karen|aaron|siri/i.test(v.name || '')) sc += 5;
+  return sc;
+}
+function pickVoice() {
+  if (!TTS_OK) return;
+  const all = speechSynthesis.getVoices();
+  enVoices = all.filter(v => /^en([-_]|$)/i.test(v.lang)).sort((a, b) => voiceScore(b) - voiceScore(a));
+  let saved = null;
+  try { saved = localStorage.getItem(VKEY); } catch (e) {}
+  const i = saved ? enVoices.findIndex(v => v.name === saved) : -1;
+  voiceIdx = i >= 0 ? i : 0;
+  enVoices.allCount = all.length;
+}
+if (TTS_OK) {
+  pickVoice();
+  if (speechSynthesis.addEventListener) speechSynthesis.addEventListener('voiceschanged', () => {
+    pickVoice();
+    if (faceWord && document.getElementById('cardFace')) renderCardFace(faceWord);
+  });
+}
+function speak(text) {
+  if (!TTS_OK || !text) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    const v = enVoices[voiceIdx] || null;
+    if (v) u.voice = v;
+    u.lang = v ? v.lang : 'en-US';
+    u.rate = speakSlow ? 0.75 : 1.0;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+function speedLabel() { return speakSlow ? '🐢 ゆっくり' : '🐇 ふつう'; }
+function voiceLabel() {
+  const v = enVoices[voiceIdx];
+  const nm = v ? (v.name || '').replace(/^(Google|Microsoft)\s+/i, '').replace(/\s*\(.*\)\s*$/, '').slice(0, 16) : '';
+  return '🎙 声：' + (nm || '標準') + (v ? '（' + v.lang.replace('_', '-') + '）' : '');
+}
+function speakRowHtml(kind, label) {
+  if (!TTS_OK) return '';
+  let extra = '';
+  if (enVoices.length > 1) extra = `<button type="button" class="speak-btn speed" data-voice="1">${escapeHtml(voiceLabel())}</button>`;
+  let note = '';
+  if (enVoices.length === 0 && enVoices.allCount > 0) note = '<div class="voice-note">この端末に英語の声が見つかりません。端末の設定で英語の音声を追加すると、自然に読めます。</div>';
+  return `<div class="speak-row"><button type="button" class="speak-btn" data-say="${kind}">🔊 ${label}</button><button type="button" class="speak-btn speed" data-speed="1">${speedLabel()}</button>${extra}</div>${note}`;
+}
+function bindSpeak(face, w) {
+  face.querySelectorAll('[data-say]').forEach(b => {
+    b.addEventListener('click', (ev) => {
+      ev.stopPropagation(); // don't flip the card
+      speak(b.dataset.say === 'example' ? w.example_en : w.en);
+    });
+  });
+  face.querySelectorAll('[data-speed]').forEach(b => {
+    b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      speakSlow = !speakSlow;
+      try { localStorage.setItem('toeic-tangocho-slow', speakSlow ? '1' : '0'); } catch (e) {}
+      face.querySelectorAll('[data-speed]').forEach(x => { x.textContent = speedLabel(); });
+    });
+  });
+  face.querySelectorAll('[data-voice]').forEach(b => {
+    b.addEventListener('click', (ev) => {
+      ev.stopPropagation();
+      if (enVoices.length < 2) return;
+      voiceIdx = (voiceIdx + 1) % enVoices.length;
+      try { localStorage.setItem(VKEY, enVoices[voiceIdx].name); } catch (e) {}
+      face.querySelectorAll('[data-voice]').forEach(x => { x.textContent = voiceLabel(); });
+      const first = face.querySelector('[data-say]');
+      speak(first && first.dataset.say === 'example' ? w.example_en : w.en); // preview
+    });
+  });
+}
+
 function renderCardFace(w) {
   const face = document.getElementById('cardFace');
   if (!face) return;
@@ -839,7 +952,7 @@ function renderCardFace(w) {
     if (w.mnemonic) {
       extra = hintShown ? mnemonicBoxHtml(w.mnemonic) : '<button type="button" class="hint-btn" id="btnCardHint">💡 ヒント</button>';
     }
-    face.innerHTML = `<div class="en">${escapeHtml(w.en)}</div><div class="hint">タップして意味を見る</div>${extra}`;
+    face.innerHTML = `<div class="en">${escapeHtml(w.en)}</div>${speakRowHtml('word', '発音を聞く')}<div class="hint">タップして意味を見る</div>${extra}`;
     const hb = document.getElementById('btnCardHint');
     if (hb) {
       hb.addEventListener('click', (ev) => {
@@ -851,12 +964,14 @@ function renderCardFace(w) {
   } else {
     face.innerHTML = `
       <div class="meaning">${escapeHtml(w.meaning)}</div>
-      ${w.example_en ? `<div class="example">${escapeHtml(w.example_en)}</div>` : ''}
+      ${w.example_en ? `<div class="example">${escapeHtml(w.example_en)}</div>${speakRowHtml('example', '例文を聞く')}` : ''}
       ${w.example_ja ? `<div class="example-ja">${escapeHtml(w.example_ja)}</div>` : ''}
       ${w.mnemonic ? mnemonicBoxHtml(w.mnemonic) : ''}
       ${w.note ? `<div class="note">${escapeHtml(w.note)}</div>` : ''}
     `;
   }
+  faceWord = w;
+  bindSpeak(face, w);
 }
 
 async function advanceDeck(newStatus) {
